@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+outputs/
+data/
+*.pt
+*.bin
+*.pth
+*.ogg
+*.png
+.gradio/
+.ipynb_checkpoints/
