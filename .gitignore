@@ -7,5 +7,6 @@ data/
 *.pth
 *.ogg
 *.png
+!figures/*.png
 .gradio/
 .ipynb_checkpoints/

@@ -34,6 +34,18 @@ model = MultiTaskHateModel().to(DEVICE)
 if os.path.exists(MODEL_SAVE_PATH):
     try:
         state_dict = torch.load(MODEL_SAVE_PATH, map_location=DEVICE)
+        
+        # Check for fusion layer shape mismatch (768 from text-only vs 1536 textual+audio model)
+        if "fusion_layer.0.weight" in state_dict:
+            ckpt_shape = state_dict["fusion_layer.0.weight"].shape
+            model_shape = model.fusion_layer[0].weight.shape
+            
+            if ckpt_shape != model_shape and ckpt_shape == (768, 768) and model_shape == (768, 1536):
+                print("  ↳ Adapting text-only checkpoint for fusion layer (padding audio features with zeroes)...")
+                new_weight = torch.zeros(model_shape, dtype=state_dict["fusion_layer.0.weight"].dtype)
+                new_weight[:, :768] = state_dict["fusion_layer.0.weight"]
+                state_dict["fusion_layer.0.weight"] = new_weight
+
         model.load_state_dict(state_dict, strict=False)
         print("✓ Model weights loaded.")
     except Exception as e:
@@ -98,20 +110,21 @@ def classify_text(text):
     """Classify text and return (label, confidence, target)."""
     text_stripped = text.strip()
     text_lower = text_stripped.lower()
-    clean_text = re.sub(r'[^a-zA-Z0-9\s]', '', text_lower).strip()
+    # Preserve Devanagari and word characters
+    clean_text = re.sub(r'[^\w\u0900-\u097f\u0300-\u036f\s]', '', text_lower).strip()
     
     # Short/trivial input guard — don't classify single short words as hateful via neural only
     words_in_input = clean_text.split()
     
-    # Neutral check — check exact match or word-boundary match of neutral phrases
+    # Neutral check — check exact match of neutral phrases
     from config import HATE_PHRASES, TOXIC_WORDS
     for neutral in NEUTRAL_PHRASES:
         n_norm = unicodedata.normalize('NFC', neutral.lower())
-        # Exact match or contained as a whole phrase
-        if clean_text == n_norm or n_norm in clean_text:
+        # Exact match only so we don't accidentally ignore hate words
+        if clean_text == n_norm:
             return "NOT HATEFUL", 99.9, "none"
     # Special case: single-word greetings and very short inputs
-    if len(words_in_input) <= 2 and len(clean_text) <= 15:
+    if 0 < len(words_in_input) <= 2 and len(clean_text) <= 15:
         SAFE_SINGLES = {
             "hi", "hii", "hiii", "hello", "hey", "helo", "heya", "howdy",
             "ok", "okay", "yes", "no", "bye", "sup", "yo", "bruh",
@@ -349,6 +362,17 @@ def predict(text, audio_data):
             final_label = combined_label
             final_conf = combined_conf
             final_probs = {"Not Hateful": 1 - combined_hate, "Hateful": combined_hate}
+            
+            # Fallback: Generate beep from text if audio censor failed
+            if combined_label == "HATEFUL" and not censored_path and has_text:
+                try:
+                    from audio_censor import _is_hateful
+                    censored_path = generate_beep_for_text(text)
+                    if censored_path:
+                        new_censored_words = [w for w in text.split() if _is_hateful(w)]
+                        if not censored_words: censored_words = new_censored_words
+                except Exception as e:
+                    print(f"  ⚠ Fallback text beep generation error: {e}")
         
         elif has_text:
             output_cards += make_card("Text Analysis", text_label, text_conf, text_target)

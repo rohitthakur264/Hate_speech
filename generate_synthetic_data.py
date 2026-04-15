@@ -24,6 +24,15 @@ ACTIONS_HI = ["inko nikalo", "yahan allow nahi hai", "desh se bahar feko", "saba
 ADJECTIVES_POSITIVE = ["beautiful", "wonderful", "amazing", "kind", "diverse", "smart", "helpful"]
 TOPICS_NEUTRAL = ["nature", "science", "sports", "cooking", "learning", "technology", "friendship"]
 
+HARD_NEGATIVES_WORDS = ["idiot", "nonsense", "bullshit", "नॉनसेंस", "इडियट", "बुलशिट"]
+HARD_NEGATIVES_TEMPLATES = [
+    "I was so {word} to forget my keys.",
+    "This movie plot is incredibly {word}.",
+    "Don't be an {word}, wear a helmet.",
+    "That was a {word} mistake on my part.",
+    "Wo joke bahut {word} tha.",
+]
+
 # ── Data Generation ──────────────────────────────────────────────────────
 
 def get_toxic_spans(text, hate_label):
@@ -50,14 +59,19 @@ def generate_text_sample(is_hate, idx):
             gali = random.choice(GUIS_HINDI)
             text = f"{gali.capitalize()} log hain sab, {random.choice(ACTIONS_HI)}."
     else:
-        if lang_choice == "en":
-            topic = random.choice(TOPICS_NEUTRAL)
-            adj = random.choice(ADJECTIVES_POSITIVE)
-            text = f"{topic.capitalize()} is {adj} and I love it."
-        elif lang_choice == "hindi":
-            text = f"Aaj ka mausam bahut {random.choice(['accha', 'sundar', 'suhana'])} hai."
-        else: # hinglish
-            text = f"Bahut {random.choice(['badiya', 'majedaar', 'pyaara'])} photo hai, god bless you."
+        # Occasionally inject hard negative
+        if random.random() < 0.2:
+            word = random.choice(HARD_NEGATIVES_WORDS)
+            text = random.choice(HARD_NEGATIVES_TEMPLATES).format(word=word)
+        else:
+            if lang_choice == "en":
+                topic = random.choice(TOPICS_NEUTRAL)
+                adj = random.choice(ADJECTIVES_POSITIVE)
+                text = f"{topic.capitalize()} is {adj} and I love it."
+            elif lang_choice == "hindi":
+                text = f"Aaj ka mausam bahut {random.choice(['accha', 'sundar', 'suhana'])} hai."
+            else: # hinglish
+                text = f"Bahut {random.choice(['badiya', 'majedaar', 'pyaara'])} photo hai, god bless you."
 
     # Social Media Styling
     if source == "Twitter": text = f"@user_{idx} " + text
@@ -121,4 +135,4 @@ if __name__ == "__main__":
     test_df.to_csv(os.path.join(DATA_DIR, "synthetic_test.csv"), index=False)
     
     print(f"Final Dataset: {len(df)} samples. (Audio synthesized for 500)")
-    print(f"Files saved to {train_path} and {test_path}")
+    print(f"Files saved to {os.path.join(DATA_DIR, 'synthetic_train.csv')} and {os.path.join(DATA_DIR, 'synthetic_test.csv')}")

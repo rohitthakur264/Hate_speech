@@ -1,31 +1,68 @@
-# Hate Speech Detection & Audio Censoring App
+# 🛡️ Multimedia Hate Speech Detector
 
-A powerful, multimodal Machine Learning application built with **Gradio**, **PyTorch**, and **Transformers** (CodeBERT) to detect, classify, and actively censor hate speech and profanity in both English and Hindi text and audio.
+A robust, multi-modal Machine Learning application designed to detect, classify, and actively censor hate speech and profanity across both English and Hindi text and audio.
 
-![Logo](logo.png) (Assuming a logo is generated on launch)
+Built using state-of-the-art Natural Language Processing (NLP) and Speech recognition frameworks, this project tackles the complexities of multilingual toxicity, mitigating false positives on common phrases, and providing an end-to-end audio censorship pipeline.
 
-## 🚀 Features
+---
 
-- **Real-Time Classification:** Detects if a given text or audio input is "HATEFUL" or "NOT HATEFUL" using a robust neural network.
-- **Multilingual Support (Hindi & English):** Robustly understands and censors both English profanity and raw/Romanized Hindi profanity.
-- **Advanced Heuristics & Lexicons:** Expanded toxic word dictionary configured to prevent false positives for common greetings (e.g., "hii", "hello", "namaste") while catching hard-hitters and misspellings (e.g., "racisim", "niga", "tu madarchod hai").
-- **Audio Censoring Pipeline:**
-  - Upload or record an audio clip directly in the browser.
-  - Automatically transcribes the audio, detects profanity, and aligns it via word timestamps.
-  - Replaces toxic words and long phrases (e.g., "teri maa ki chut") with a gritty, dual-tone censor beep.
-  - Outputs a browser-compatible, real-time playable WAV file.
-- **Multi-Task Learning Output:** Not only classifies hate, but labels the target (Race, Nationality, Gender, Religion) and highlights toxic spans.
+## 🚀 Key Features
 
-## ⚙️ Architecture
+*   **Multi-Modal Classification:** Seamlessly analyzes both text and voice inputs. Combines text and audio features using a weighted fusion approach (40% Text + 60% Voice) for high-accuracy predictions.
+*   **Multilingual Support (English & Hindi):** Comprehends and censors English profanity, as well as raw, Devanagari, and Romanized Hindi terms.
+*   **Audio Censoring Pipeline:**
+    *   Accepts browser-based microphone recordings or audio file uploads.
+    *   Automatically transcribes audio (using Google SpeechRecognition, with Whisper as backup).
+    *   Identifies profanity and aligns it using word-level timestamps.
+    *   Replaces toxic words or phrases with a standard 1000Hz censor beep.
+    *   Outputs a real-time playable, censored WAV file directly in the browser interface.
+*   **Multi-Task Learning Output:** Not only predicts if a statement is "HATEFUL" or "NOT HATEFUL", but also identifies the *Target Type* (Race, Religion, Gender, Nationality, etc.) and predicts *Toxic Spans* at the token level.
+*   **Advanced Guardrails & Heuristics:** Employs a text-based "Neutral Phrase Guard" to explicitly whitelist common greetings (e.g., "hi", "namaste", "jai shree ram", "assalamu alaikum"). This eliminates neural misclassifications on harmless short texts.
 
-The app uses a hybrid multi-layer approach to ensure high accuracy and low false positives:
-1. **Neutral Phrase Guard:** Immediately flags known harmless phrases and greetings to bypass the neural net, solving the "hello" misclassification problem.
-2. **Heuristic Keyword Matching:** Checks against `TOXIC_WORDS` and `HATE_PHRASES` in `config.py`. If matched, confidence is explicitly boosted.
-3. **Neural Model (MultiTaskHateModel):** A custom transformer built on `xlm-roberta-base` fine-tuned to predict hate labels, target types, and toxic spans.
+---
 
-## 🛠️ Installation & Setup
+## ⚙️ How It Works (Architecture & Pipeline)
 
-Ensure you have Python 3.9+ installed.
+The system utilizes a hybrid multi-layer approach combining hard-coded heuristics with a deep multi-task neural network:
+
+1.  **Input Guardrails & Heuristics:**
+    *   Before the deep neural network passes data, it checks against predetermined `NEUTRAL_PHRASES`, `HATE_PHRASES`, and `TOXIC_WORDS`.
+    *   This catches extreme profanity immediately and bypasses the model for explicitly harmless phrases, drastically improving real-world performance.
+2.  **Neural Model (`MultiTaskHateModel`):**
+    *   **Text Encoder:** Fine-tuned `xlm-roberta-base` for rich cross-lingual and sentence-level text embeddings.
+    *   **Audio Encoder:** Uses `facebook/wav2vec2-base` (frozen weights) to extract acoustic audio features.
+    *   **Fusion Layer:** An attention-based neural linear layer natively fuses text and audio embeddings on the same plane.
+    *   **Task Heads:** The fused output passes into three simultaneous sub-networks:
+        *   *Hate Head:* A binary classifier predicting if the entire document/audio is hateful.
+        *   *Target Head:* A multi-class classifier predicting the group being targeted.
+        *   *Span Head:* A token-level BIO (Beginning, Inside, Outside) sequence tagger that explicitly targets harmful words.
+
+---
+
+## 🛠️ Technology Stack & Libraries Used
+
+*   **Frontend / UI Interface:** [Gradio](https://www.gradio.app/) - Powers the interactive streaming web interface, audio recording components, and real-time dashboard analytics.
+*   **Deep Learning Framework:** [PyTorch](https://pytorch.org/) - Handles the MultiTask Hate Speech multi-layered neural network modeling and GPU memory routing (`torch`, `torch.nn`).
+*   **NLP & Audio Base Models:** [Transformers (Hugging Face)](https://huggingface.co/) - Supplies foundational pre-trained feature extractors and tokenizers used within our application stack.
+*   **Audio Processing Engine:** `librosa` and `soundfile` - Reads standard WAV structures, creates 1000Hz bleeping synthesis overlays, and manages exact timeframes for censorship alignment.
+*   **Speech-to-Text Transcribers:** `SpeechRecognition` - Used sequentially to decode user mic drops to raw word-by-word timestamps needed for censor replacement mapping.
+*   **Evaluation & Data Logic:** `scikit-learn`, `seqeval`, `pandas`, `numpy`, `matplotlib` - For generating synthetic hate speech data frames, verifying confusion matrices, tracking epochs, and plotting active feedback records.
+
+---
+
+## 🗂️ Project Structure
+
+*   `app.py`: The main Gradio interactive dashboard application. Handles UI routes, event mapping, audio writing, and neural integration.
+*   `model.py`: Neural definitions for the `MultiTaskHateModel`, detailing XLM-R, Wav2Vec fusion rules.
+*   `config.py`: Centralized rules engine tracking HATE_KEYWORDS, TOXIC_WORDS, model paths, hyperparameters, and standard batch sizes.
+*   `predict.py`: Developer-friendly CLI testing script.
+*   `audio_censor.py`: Contains exact Whisper fallback mappings and bleep replacement synthesis engines.
+*   `train.py` / `create_dataset.py`: Python scripts allocated to synthesize thousands of lines of contextual Indian/English hate speech used to fine-tune the core PyTorch model.
+*   `feedback_logger.py`: Connects Gradio's UI active user inputs into verifiable CSV formats for continuous training iterations.
+
+---
+
+## 💻 Installation & Setup
 
 1. **Clone the repository:**
    ```bash
@@ -34,38 +71,14 @@ Ensure you have Python 3.9+ installed.
    ```
 
 2. **Install Dependencies:**
-   Install the required Python packages:
+   Ensure you have Python 3.9+ installed, then run:
    ```bash
    pip install -r requirements.txt
    ```
-   *(Note: This project relies heavily on `torch`, `transformers`, `gradio`, `librosa`, and `soundfile`)*
 
-3. **Run the Gradio App:**
+3. **Run the Dashboard Environment:**
+   Launch the system via terminal/command line:
    ```bash
    python app.py
    ```
-   The application will start a local web server (usually at `http://127.0.0.1:7860`). Open this link in any browser to interact with the UI.
-
-## 🧠 Model Retraining
-
-If you want to update the lexicon or improve the model on your own hardware, this repository includes a robust synthetic dataset generator.
-
-1. **Configure Keywords:** Add any new words, phrases, or greetings directly into `config.py` (`TOXIC_WORDS`, `HATE_PHRASES`, `NEUTRAL_PHRASES`).
-2. **Generate the Dataset:**
-   ```bash
-   python generate_big_dataset.py
-   ```
-   This generates a carefully balanced (50/50) dataset containing 15,000 samples of hate speech (racism, nationality, gender) and hard-negative harmless examples.
-3. **Train the Model:**
-   ```bash
-   python train.py
-   ```
-   This will output the new `best_model.pt` in the `outputs/` folder. The app will automatically load these updated weights on the next restart.
-
-## 🧪 Edge Case Handling included in v2.0
-- **Short Texts:** Guardrails in place for inputs <= 3 words.
-- **Word boundary tokenization (`\b`)** to prevent substring false positives (e.g., "ass" in "class").
-- **Phrase Beeping:** If a full multi-word phrase is registered as hate, the entire duration of the phrase in the audio is continuously beeped out for maximal censoring.
-
----
-*Built to help create safer online communities.*
+   Open your browser to `http://127.0.0.1:7860` to access the interactive hate speech detector UI.

@@ -75,7 +75,7 @@ SPAN_IGNORE_INDEX = -100
 
 # ── Keyword lists for auto-labeling ────────────────────────────────────────────
 HATE_KEYWORDS = {
-    "race": ["nigger", "nigga", "negro", "chink", "gook", "spic", "wetback",
+    "race": ["nigger", "nigga", "niggas", "niggaz", "n***a", "n****r", "n**ga", "ni**a", "negro", "chink", "gook", "spic", "wetback",
              "monkey", "ape", "coon", "savage", "blackie", "darkie",
              "paki", "towelhead", "sand nigger", "dune coon", "porch monkey",
              "raghead", "slant", "zipperhead", "ching chong", "dog eater",
@@ -97,7 +97,7 @@ HATE_KEYWORDS = {
 TOXIC_WORDS = [
     "hate", "kill", "die", "death", "murder", "destroy", "eliminate",
     "scum", "trash", "garbage", "filth", "filthy", "dirty", "disgusting",
-    "stupid", "idiot", "moron", "dumb", "retard", "loser", "worthless",
+    "stupid", "moron", "dumb", "retard", "loser", "worthless",
     "parasite", "vermin", "pest", "animal", "subhuman", "inferior",
     "terrorist", "thug", "criminal", "violent", "dangerous", "evil",
     "ugly", "fat", "stink", "freak", "creep", "pervert", "sicko",
@@ -117,12 +117,14 @@ TOXIC_WORDS = [
     "haramzada", "haramzade", "harami", "haramkhor",
     "kutte", "kutta", "kutiya", "kutia", "pille", "suwar", "sooar", "jhaatu", "jhatu",
     "betichod", "jhantu", "lode", "laude", "lavde", "bakchod", "bakchodi", "loude", "lawde", "lund", "land", "tatay", "gote",
-    "bache", "bacche", "tatte", "bhosdiki", "chodu", "chutmarike",
+    "chodu", "chutmarike",
     "teri maa ki chut", "teri ma ki chut", "teri man ki chut",
+    "f***", "b****", "s***", "c***", "m*******d", "b*****d", "b*******e",
     # Hindi script
-    "चूतिया", "मादरचोद", "बहनचोद", "रण्डी", "गांडू", "भोसड़ीके", "साला", 
+    "चूतिया", "मादरचोद", "बहनचोद", "रण्डी", "रंडी", "गांडू", "भोसड़ीके", "साला", 
     "कमीना", "हरामजादा", "कुत्ते", "कमीने", "हरामी", "गधे", "सूअर", "साले",
-    "भोसड़ा", "चूत", "लौड़ा", "लवड़े", "भोसड़ी", "लंड", "झांटू"
+    "भोसड़ा", "चूत", "लौड़ा", "लवड़े", "भोसड़ी", "लंड", "झांटू",
+    "स्टुपिड", "नॉनसेंस", "बुलशिट"
 ]
 
 HATE_PHRASES = [
@@ -142,6 +144,8 @@ HATE_PHRASES = [
     "teri ma ko chodo", "teri maa ko chodo", "teri man ko chodo",
     "teri ma ko chod", "teri maa ko chod", "teri man ko chod",
     "madharchod ke bache", "madharchod ke bacche",
+    # STT Edge Cases
+    "मदर फ", "मदर चोद",
 ]
 
 EXCLUSION_PATTERNS = [

@@ -27,10 +27,10 @@ def _is_hateful(word: str) -> bool:
     # Normalize to NFC (most common for web/STT)
     word = unicodedata.normalize('NFC', word.lower())
     
-    # Strip punctuation but preserve all word characters AND Devanagari range AND combining marks
+    # Strip punctuation but preserve all word characters AND Devanagari range AND combining marks AND asterisks
     # [\u0900-\u097f]: Devanagari script
     # [\u0300-\u036f]: Combining diacritical marks
-    clean = re.sub(r"[^\w\u0900-\u097f\u0300-\u036f]", "", word).strip()
+    clean = re.sub(r"[^\w\u0900-\u097f\u0300-\u036f\*]", "", word).strip()
     
     if not clean:
         return False
@@ -132,8 +132,8 @@ def transcribe_audio(audio_path: str) -> str | None:
         with sr_lib.AudioFile(audio_path) as source:
             audio_data = recognizer.record(source)
 
-        # Try Hindi first, then English variants
-        for lang in ["hi-IN", "en-IN", "en-US"]:
+        # Try English first, then Hindi
+        for lang in ["en-US", "en-IN", "hi-IN"]:
             try:
                 text = recognizer.recognize_google(audio_data, language=lang)
                 if text and text.strip():
@@ -151,63 +151,67 @@ def transcribe_audio(audio_path: str) -> str | None:
 
 def generate_beep_for_text(text: str, sr: int = AUDIO_SAMPLE_RATE) -> str | None:
     """
-    Generate synthetic censored audio for text input.
-    Supports phrase-based beeping.
+    Generate synthetic censored TTS audio for text input so the full 
+    conversation is audible alongside the bleeps.
     """
+    from gtts import gTTS
+    import tempfile
+    
+    # 1. Check if the text actually has hateful words before hitting TTS
     from config import HATE_PHRASES, TOXIC_WORDS
-    text = unicodedata.normalize('NFC', text.lower())
-    words = text.split()
-    if not words:
-        return None
-
-    # Detect hateful PHRASES (Longest first)
-    hateful_indices = set()
-    censored_list = []
+    text_norm = unicodedata.normalize('NFC', text.lower())
+    words = text_norm.split()
+    hateful_found = False
     
-    sorted_phrases = sorted(HATE_PHRASES, key=len, reverse=True)
-    temp_text = " ".join(words)
-    for phrase in sorted_phrases:
-        p_norm = unicodedata.normalize('NFC', phrase.lower())
-        if p_norm in temp_text:
-            p_words = p_norm.split()
-            for i in range(len(words) - len(p_words) + 1):
-                if words[i:i+len(p_words)] == p_words:
-                    for j in range(i, i + len(p_words)):
-                        hateful_indices.add(j)
-                    censored_list.append(f"PHRASE: {p_norm}")
-                    temp_text = temp_text.replace(p_norm, "*" * len(p_norm), 1)
-
-    # Detect remaining toxic WORDS
-    for i, w in enumerate(words):
-        if i not in hateful_indices and _is_hateful(w):
-            hateful_indices.add(i)
-            censored_list.append(w)
-
-    if not hateful_indices:
+    for phrase in HATE_PHRASES:
+        if phrase.lower() in text_norm:
+            hateful_found = True
+            break
+            
+    if not hateful_found:
+        for w in words:
+            if _is_hateful(w):
+                hateful_found = True
+                break
+                
+    if not hateful_found:
         return None
-
-    print(f"  🔇 Text censor: {len(hateful_indices)} hateful word(s): {censored_list}")
-
-    # Build audio
-    audio_parts = []
-    for i, w in enumerate(words):
-        word_duration = max(0.3, len(w) * 0.08)
-        if i in hateful_indices:
-            audio_parts.append(_generate_beep(word_duration, sr))
-        else:
-            audio_parts.append(np.zeros(int(sr * word_duration), dtype=np.float32))
-        audio_parts.append(np.zeros(int(sr * 0.05), dtype=np.float32))
-
-    audio = np.concatenate(audio_parts)
-    audio = np.clip(audio, -1.0, 1.0)
-
-    censored_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "censored")
-    os.makedirs(censored_dir, exist_ok=True)
-    timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    wav_path = os.path.join(censored_dir, f"text_censor_{timestamp}.wav")
-    sf.write(wav_path, audio, sr, subtype='PCM_16')
-    
-    return wav_path
+        
+    try:
+        print("  🔊 Generating full conversation TTS...")
+        # Use English by default unless a lot of Devanagari is detected
+        dev_count = sum(1 for c in text if '\u0900' <= c <= '\u097F')
+        tts = gTTS(text=text, lang='hi' if dev_count > 5 else 'en')
+        
+        censored_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "censored")
+        os.makedirs(censored_dir, exist_ok=True)
+        timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+        
+        temp_mp3 = os.path.join(tempfile.gettempdir(), f"text_tts_{timestamp}.mp3")
+        temp_wav = os.path.join(censored_dir, f"text_censor_{timestamp}.wav")
+        
+        tts.save(temp_mp3)
+        
+        # Convert MP3 to WAV using librosa
+        y, srate = librosa.load(temp_mp3, sr=AUDIO_SAMPLE_RATE)
+        sf.write(temp_wav, y, srate)
+        
+        # Pass the TTS audio through the official censoring pipeline for exact word bleeping
+        out_path, c_words, _ = censor_audio(temp_wav)
+        
+        if not out_path:
+            # Fallback if transcriber somehow misses it
+            return temp_wav
+            
+        # Clean up temp
+        try: os.remove(temp_mp3)
+        except: pass
+        
+        return out_path
+        
+    except Exception as e:
+        print(f"  ⚠ Text TTS beep generation error: {e}")
+        return None
 
 
 def censor_audio(audio_path: str) -> tuple[str | None, list[str], str | None]:

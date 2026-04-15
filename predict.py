@@ -16,7 +16,20 @@ def predict(text):
     
     # Load model weights
     try:
-        model.load_state_dict(torch.load(MODEL_SAVE_PATH, map_location=DEVICE), strict=False)
+        state_dict = torch.load(MODEL_SAVE_PATH, map_location=DEVICE)
+        
+        # Check for fusion layer shape mismatch (768 from text-only vs 1536 textual+audio model)
+        if "fusion_layer.0.weight" in state_dict:
+            ckpt_shape = state_dict["fusion_layer.0.weight"].shape
+            model_shape = model.fusion_layer[0].weight.shape
+            
+            if ckpt_shape != model_shape and ckpt_shape == (768, 768) and model_shape == (768, 1536):
+                print("  ↳ Adapting text-only checkpoint for fusion layer (padding audio features with zeroes)...")
+                new_weight = torch.zeros(model_shape, dtype=state_dict["fusion_layer.0.weight"].dtype)
+                new_weight[:, :768] = state_dict["fusion_layer.0.weight"]
+                state_dict["fusion_layer.0.weight"] = new_weight
+
+        model.load_state_dict(state_dict, strict=False)
         print("Model weights loaded successfully.")
     except FileNotFoundError:
         print(f"\nError: Model weights not found at {MODEL_SAVE_PATH}.")
